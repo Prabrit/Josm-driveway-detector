@@ -1,16 +1,48 @@
-# Pipeline Notebook Guide
+# Driveway Segmentation Dataset Preparation
 
-This folder contains the single end-to-end notebook that handles dataset preparation, U-Net training, validation visualization, and live JOSM inference.
+Kaggle notebook for generating image/mask training chips of residential driveways from GeoJSON annotations and Mapbox satellite imagery.
 
-| Cell / Section | Purpose | Key Outputs |
-|---|---|---|
-| **1. Dataset Preparation** | Fetches Mapbox Satellite Z19 tiles, slices `512×512` px chips, rasterizes masks (`0`=bg, `1`=driveway, `255`=ignore), splits `train`/`val`, and plots alignment preview. | `driveway_dataset/`, `preview_montage.png` |
-| **2. Model Training** | Trains a PyTorch U-Net (`segmentation-models-pytorch`, `resnet34` encoder) using masked BCE + Dice loss, random `256×256` crops, flips, and 90° rotations. | `driveway_unet.pt` (best `val_iou`) |
-| **3. Validation Comparison** | Overlays ground-truth (red) and model prediction (green) masks on a held-out validation chip. | `val_comparison.png` |
-| **4. JOSM Inference Server** | Starts a Flask `/detect` endpoint and opens a `trycloudflare.com` quick tunnel for `josm/detect_driveways.py`. | Live GeoJSON API URL |
+## Environment & Prerequisites
 
-## Key Tunable Parameters
+- **Platform:** Kaggle Notebooks (Python 3.13.16, CPU)
+- **Secret Required:** `MAPBOX_TOKEN` configured in Kaggle Secrets (loaded via `UserSecretsClient`)
+- **Inputs** (under `/kaggle/input/datasets/prabritdas/`):
+  - `prepare-driveway-dataset/prepare_driveway_dataset.py` — dataset preparation script
+  - `training-area/training_area.geojson` — GeoJSON polygons defining the training region
+  - `drivewaysdataset/driveways.geojson` — GeoJSON features annotated with `nbcu:surface_type=driveway`
 
-- **Dataset Prep:** `ZOOM = 19`, `CHIP_PX = 512`, `VAL_FRACTION = 0.2`, `MIN_COVERAGE = 0.25`
-- **Training:** `EPOCHS = 60`, `BATCH_SIZE = 4`, `LR = 3e-4`, `SAMPLES_PER_EPOCH = 64` (raise to `128–192` as you add more blocks)
-- **Inference Server:** `THRESHOLD = 0.50` (overridable via `?thr=0.35` or `?thr=0.60`), `MIN_AREA_M2 = 5.0`, `MAX_AREA_M2 = 250.0`, `SIMPLIFY_M = 0.6`
+## Pipeline Overview
+
+1. Inspect `/kaggle/input` to verify attached datasets.
+2. Load `MAPBOX_TOKEN` from Kaggle Secrets.
+3. Copy `prepare_driveway_dataset.py` to `/kaggle/working/` and configure paths:
+   - `DRIVEWAYS_PATH`: `/kaggle/input/datasets/prabritdas/drivewaysdataset/driveways.geojson`
+   - `TRAINING_AREA_PATH`: `/kaggle/input/datasets/prabritdas/training-area/training_area.geojson`
+   - `OUT_DIR`: `/kaggle/working/driveway_dataset`
+   - `TILE_CACHE_DIR`: `/kaggle/working/tile_cache`
+4. Run `pdd.main()` to filter features, download Mapbox tiles, rasterize masks into 512×512 px chips (~153 m), and render `preview_montage.png` for visual QA.
+
+> **Note:** Make sure to run the final cell (Cell 5) rather than Cell 3. Cell 3 points both paths to `training_area.geojson` (yielding `100.0%` driveway masks), which was corrected in Cell 5.
+
+## Latest Run Summary
+
+- **Features read:** 103 of 111 kept (`nbcu:surface_type=driveway`) → 98 polygons used, 5 skipped (points/open lines)
+- **Spatial filtering:** 79 driveways inside the training area, 19 outside (ignored)
+- **Training area:** 6 polygons read, 0 skipped
+- **Tiles downloaded:** 28 Mapbox tiles
+- **Chips generated:** 7 chips of 512×512 px (~153 m)
+
+| Split | Chips | Driveway % |
+|-------|-------|------------|
+| train | 6     | 7.11%      |
+| val   | 1     | 5.26%      |
+| test  | 0     | —          |
+
+## Outputs
+
+All outputs are written to `/kaggle/working/driveway_dataset/`:
+- `images/` — RGB satellite image chips
+- `masks/` — binary driveway segmentation masks
+- `chips.csv` — chip metadata and split assignments
+- `preview/` — individual overlay previews
+- `preview_montage.png` — montage for visual verification (`red` = driveway mask, `darkened` = ignored area)
