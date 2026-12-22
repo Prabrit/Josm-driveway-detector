@@ -112,39 +112,20 @@ josm-driveway-detector/
 
 ## Getting Started
 
-You can run the training and inference server locally, on **Google Colab**, or in a **Kaggle Notebook** (recommended for free T4 GPU training).
+Everything runs from a single notebook: [`notebooks/driveway_detector_pipeline.ipynb`](notebooks/driveway_detector_pipeline.ipynb).
 
-1. **Clone the repository**
-   ```bash
-   git clone [https://github.com/Prabrit/josm-driveway-detector.git](https://github.com/Prabrit/josm-driveway-detector.git)
-   cd josm-driveway-detector
-   ```
-2. **Install dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. **Add your Mapbox token.** Create a free Mapbox account, copy your `pk.` public token, and expose it as `MAPBOX_TOKEN`:
-   ```bash
-   # Local / Linux
-   export MAPBOX_TOKEN="pk.your_token_here"
-   ```
-   *(On Kaggle: **Add-ons → Secrets**; on Colab: left sidebar **Secrets** key icon — turn Notebook Access **On**.)*
-4. **Generate the dataset**
-   ```bash
-   python scripts/prepare_driveway_dataset.py
-   ```
-   Open `driveway_dataset/preview_montage.png` to confirm the red driveway masks sit squarely over the real driveways and areas outside `training_area` are darkened.
-5. **Train the model**
-   ```bash
-   python scripts/train_unet.py
-   ```
-   Saves the best validation IoU checkpoint to `driveway_unet.pt`.
-6. **Start the JOSM inference server**
-   ```bash
-   python scripts/serve_josm.py
-   ```
-   Copy the printed `https://*.trycloudflare.com` URL — you'll paste it into your Jython script inside JOSM.
-
+1. **Upload / Open the notebook**
+   - **Kaggle (recommended for free T4 GPU):** Click **Create → New Notebook → File → Import Notebook** and upload `notebooks/driveway_detector_pipeline.ipynb`. Enable **GPU T4 x2** (or T4) and **Internet** under Settings.
+   - **Google Colab:** Click **File → Upload notebook**, choose `notebooks/driveway_detector_pipeline.ipynb`, and switch runtime to **T4 GPU**.
+2. **Add your Mapbox token**
+   Create a free Mapbox account, copy your `pk.` public token, and save it as a Secret named **`MAPBOX_TOKEN`** (enable Notebook Access).
+3. **Upload your `data/` GeoJSONs**
+   Upload `data/driveways.geojson` and `data/training_area.geojson` (either as a Kaggle dataset or directly into the Colab session files).
+4. **Run the cells in order**
+   - **Cell 1 — Dataset Prep:** Downloads Mapbox Z19 tiles, builds `512×512` px chips & masks, and displays `preview_montage.png`.
+   - **Cell 2 — Training:** Trains the U-Net (`resnet34`) model and saves the best checkpoint to `driveway_unet.pt`.
+   - **Cell 3 — Validation Preview:** Plots the 3-panel comparison and saves `val_comparison.png`.
+   - **Cell 4 — JOSM Server:** Starts the Flask `/detect` endpoint with a Cloudflare quick tunnel and prints your `https://*.trycloudflare.com` URL.
 ---
 
 ## JOSM Setup & Running the Script
